@@ -3,6 +3,7 @@ import { byId, setHidden } from './dom.js';
 import { drainSlew, jumpLyricsClock, lyricsShownMs } from './lyrics-clock.js';
 import { lyricsOffsetMs } from './lyrics-prefs.js';
 import { applyOffset, findActiveLine, isInterlude } from './lyrics-sync.js';
+import { paintLyricWords } from './lyrics-words.js';
 
 /** Time left before the next line, after a blank LRC marker has ended the active line, that
  *  shows as an instrumental break. */
@@ -94,6 +95,9 @@ export function tickLyricsFollow(nowMs) {
   active = findActiveLine(timed, timeMs, cursor);
   cursor = active.cursor;
   interlude = isInterlude(timed, active.index, timeMs, INTERLUDE_MS);
+  // Word highlighting advances inside the active line, so it runs every frame, not only on a line
+  // change. Untimed lyrics have no `.lyric-word` spans and this is a no-op.
+  paintLyricWords(rows[active.index], timeMs);
   if (active.index === previousIndex && interlude === inInterlude) return;
 
   activeIndex = active.index;

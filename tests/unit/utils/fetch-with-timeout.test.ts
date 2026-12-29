@@ -2,8 +2,6 @@
  * Navidrome MCP Server - fetch-with-timeout unit tests
  * Copyright (C) 2025
  * SPDX-License-Identifier: AGPL-3.0-or-later
- *
- * AbortSignal.timeout ignores vi.useFakeTimers, so each timeout case waits its real timeoutMs.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockedFunction } from 'vitest';
@@ -113,6 +111,20 @@ describe('fetchWithTimeout', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
+    it('clears the timeout once the response arrives, even when the body is not consumed', async () => {
+      vi.useFakeTimers();
+      let signal: AbortSignal | undefined;
+      mockFetch.mockImplementationOnce((_url, init) => {
+        signal = init?.signal ?? undefined;
+        return Promise.resolve(new Response('unconsumed body'));
+      });
+
+      await fetchWithTimeout('http://x/y', {}, baseOptions({ timeoutMs: 1000, retryPolicy: 'never' }));
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(signal?.aborted).toBe(false);
+    });
+
     it('passes through custom headers and method', async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ ok: true }));
 
@@ -140,11 +152,14 @@ describe('fetchWithTimeout', () => {
         {},
         baseOptions({ timeoutMs: 1000, retryPolicy: 'never' }),
       );
+      // Attach the rejection handler before advancing timers, so the rejection is never unhandled.
+      const settled = promise.catch((e: unknown) => e);
 
       await vi.advanceTimersByTimeAsync(1001);
 
-      await expect(promise).rejects.toBeInstanceOf(FetchTimeoutError);
-      await expect(promise).rejects.toMatchObject({
+      const error = await settled;
+      expect(error).toBeInstanceOf(FetchTimeoutError);
+      expect(error).toMatchObject({
         name: 'TimeoutError',
         attempts: 1,
         timeoutMs: 1000,
@@ -161,11 +176,15 @@ describe('fetchWithTimeout', () => {
         {},
         baseOptions({ timeoutMs: 500, retryPolicy: 'never', operationLabel: 'Navidrome /api/album' }),
       );
+      const settled = promise.catch((e: unknown) => e);
 
       await vi.advanceTimersByTimeAsync(501);
-      await expect(promise).rejects.toThrow(
-        /Navidrome \/api\/album did not respond within 500ms.*server may be down or overloaded/,
-      );
+      await expect(settled).resolves.toBeInstanceOf(FetchTimeoutError);
+      await expect(settled).resolves.toMatchObject({
+        message: expect.stringMatching(
+          /Navidrome \/api\/album did not respond within 500ms.*server may be down or overloaded/,
+        ),
+      });
     });
   });
 

@@ -1,15 +1,21 @@
-// A track's lyrics never change, so an answer is held for the life of the page.
-// Only answers are cached, so a transient failure stays retryable.
+// Word-timed lyrics rarely change, so they are held for the life of the page. Line-only and empty
+// answers are not cached: the word-timing worker may add a .ttml sidecar while the song is queued.
 
 import { getJson } from './api.js';
 
 const cache = new Map();
 const inFlight = new Map();
 
-// Mirrors isAnswered in src/webui/routes/lyrics.ts, so a change to either edits both. A miss is
-// not held, since the server expires one after 60 s in case the track becomes searchable.
-function isAnswered(dto) {
-  return dto.hasSynced === true || typeof dto.unsynced === 'string' || dto.isInstrumental === true;
+export function hasWordCues(dto) {
+  return (
+    dto.hasSynced === true &&
+    Array.isArray(dto.synced) &&
+    dto.synced.some((line) => Array.isArray(line.words) && line.words.length > 0)
+  );
+}
+
+function isCacheable(dto) {
+  return dto.isInstrumental === true || hasWordCues(dto);
 }
 
 // One request per songId at a time, since a prefetch and an open of the same entry would race.
@@ -22,7 +28,7 @@ export function lyricsFor(songId) {
   // getJson never rejects, so the in-flight entry is always cleared.
   const request = getJson(`/api/lyrics/${encodeURIComponent(songId)}`).then((dto) => {
     inFlight.delete(songId);
-    if (dto !== null && isAnswered(dto)) cache.set(songId, dto);
+    if (dto !== null && isCacheable(dto)) cache.set(songId, dto);
     return dto;
   });
   inFlight.set(songId, request);

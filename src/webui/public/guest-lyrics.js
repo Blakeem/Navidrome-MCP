@@ -3,8 +3,9 @@
 
 import { byId, setHidden } from './dom.js';
 import { keepAddSongsInPlace } from './guest-add.js';
-import { lyricsFor } from './lyrics-data.js';
+import { hasWordCues, lyricsFor } from './lyrics-data.js';
 import { findActiveLine } from './lyrics-sync.js';
+import { paintLyricWords, renderLyricText } from './lyrics-words.js';
 import { positionSeconds } from './playback-clock.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -17,12 +18,42 @@ const list = byId('guest-lyrics-lines');
 const RADIO = Symbol('radio');
 
 let shownTrack;
+let shownSongId = null;
 // Bumped on every track change, so a response for an older track is discarded.
 let generation = 0;
 let timedLines = [];
 let rows = [];
 let cursor = null;
 let activeIndex = -1;
+// A line-only song is rechecked so a sidecar written while it plays upgrades the panel.
+const WORD_TIMING_RETRY_MS = 15_000;
+let wordTimingTimer = null;
+
+function cancelWordTimingRetry() {
+  if (wordTimingTimer !== null) {
+    clearTimeout(wordTimingTimer);
+    wordTimingTimer = null;
+  }
+}
+
+function scheduleWordTimingRetry(songId, mine) {
+  cancelWordTimingRetry();
+  wordTimingTimer = setTimeout(() => {
+    wordTimingTimer = null;
+    void refreshWordTiming(songId, mine);
+  }, WORD_TIMING_RETRY_MS);
+}
+
+async function refreshWordTiming(songId, mine) {
+  if (mine !== generation) return;
+  const dto = await lyricsFor(songId);
+  if (mine !== generation) return;
+  if (dto !== null && hasWordCues(dto)) {
+    keepAddSongsInPlace(() => showLyrics(dto));
+    return;
+  }
+  if (dto !== null) scheduleWordTimingRetry(songId, mine);
+}
 
 // The panel starts collapsed, since most guests watch the queue. Lines keep loading while it is closed.
 export function bindGuestLyrics() {
@@ -40,7 +71,9 @@ export function showGuestLyrics(songId, isRadio) {
   const track = isRadio ? RADIO : songId;
   if (track === shownTrack) return;
   shownTrack = track;
+  shownSongId = isRadio ? null : songId;
   generation += 1;
+  cancelWordTimingRetry();
   clearLines();
   if (isRadio) {
     status.textContent = 'A radio stream has no lyrics.';
@@ -56,8 +89,10 @@ export function showGuestLyrics(songId, isRadio) {
 
 export function tickGuestLyrics() {
   if (timedLines.length === 0) return;
-  const found = findActiveLine(timedLines, positionSeconds() * 1000, cursor);
+  const timeMs = positionSeconds() * 1000;
+  const found = findActiveLine(timedLines, timeMs, cursor);
   cursor = found.cursor;
+  paintLyricWords(rows[found.index], timeMs);
   if (found.index === activeIndex) return;
   rows[activeIndex]?.classList.remove('active');
   activeIndex = found.index;
@@ -83,6 +118,7 @@ async function loadLyrics(songId, mine) {
 }
 
 function showLyrics(dto) {
+  cancelWordTimingRetry();
   if (dto === null) {
     status.textContent = 'The lyrics lookup failed.';
     return;
@@ -93,21 +129,26 @@ function showLyrics(dto) {
   }
   const timed = dto.hasSynced === true && Array.isArray(dto.synced) ? dto.synced : [];
   const plain = typeof dto.unsynced === 'string' ? dto.unsynced : '';
-  const texts = timed.length > 0 ? timed.map((line) => line.text) : plain.split(/\r?\n/);
-  if (texts.every((text) => text.trim() === '')) {
+  const lines =
+    timed.length > 0 ? timed : plain.split(/\r?\n/).map((text) => ({ text, words: undefined }));
+  if (lines.every((line) => (typeof line.text === 'string' ? line.text.trim() : '') === '')) {
     status.textContent = 'No lyrics found for this track.';
-    return;
+  } else {
+    status.textContent = '';
+    // Lyrics are untrusted third-party text, so they go through textContent only. Word-timed lines
+    // render word spans; ordinary lines keep one text node.
+    rows = lines.map((line) => {
+      const li = document.createElement('li');
+      renderLyricText(li, line);
+      return li;
+    });
+    timedLines = timed;
+    list.classList.toggle('is-synced', timed.length > 0);
+    list.replaceChildren(...rows);
   }
-  status.textContent = '';
-  // Lyrics are untrusted third-party text, so they go through textContent only.
-  rows = texts.map((text) => {
-    const li = document.createElement('li');
-    li.textContent = text;
-    return li;
-  });
-  timedLines = timed;
-  list.classList.toggle('is-synced', timed.length > 0);
-  list.replaceChildren(...rows);
+  if (!hasWordCues(dto) && shownSongId !== null) {
+    scheduleWordTimingRetry(shownSongId, generation);
+  }
 }
 
 function clearLines() {

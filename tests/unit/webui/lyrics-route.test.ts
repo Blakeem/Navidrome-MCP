@@ -129,6 +129,25 @@ function syncedDto(): LyricsDTO {
   };
 }
 
+function wordedDto(): LyricsDTO {
+  return {
+    ...syncedDto(),
+    synced: [
+      {
+        timeMs: 1000,
+        endMs: 3000,
+        text: 'first line',
+        words: [
+          { text: 'first', startMs: 1000, endMs: 1800 },
+          { text: ' ', startMs: null, endMs: null },
+          { text: 'line', startMs: 1850, endMs: 3000 },
+        ],
+      },
+      { timeMs: 3000, endMs: 6500, text: 'second line' },
+    ],
+  };
+}
+
 function emptyDto(): LyricsDTO {
   return {
     track: { title: 'Hollaback Girl', artist: 'Gwen Stefani' },
@@ -316,6 +335,29 @@ describe('handleLyrics caching', () => {
     expect(second.status()).toBe(200);
     expect((second.json() as LyricsDTO).hasSynced).toBe(false);
     expect(resolveLyricsByMetadata).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks a line-only answer after the short cache expires and picks up word cues', async () => {
+    vi.useFakeTimers();
+    try {
+      queueOf(entry('songCacheUpgrade1'));
+      vi.mocked(resolveLyricsByMetadata)
+        .mockResolvedValueOnce(syncedDto())
+        .mockResolvedValueOnce(wordedDto());
+
+      const first = fakeRes();
+      await handleLyrics(first.res, LYRICS_ON, testClient(), 'songCacheUpgrade1');
+      expect((first.json() as LyricsDTO).synced?.[0]?.words).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(11_000);
+      const second = fakeRes();
+      await handleLyrics(second.res, LYRICS_ON, testClient(), 'songCacheUpgrade1');
+
+      expect((second.json() as LyricsDTO).synced?.[0]?.words).toHaveLength(3);
+      expect(resolveLyricsByMetadata).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('runs one lookup for concurrent requests of an uncached song', async () => {

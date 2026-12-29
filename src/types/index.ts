@@ -42,6 +42,7 @@ export type {
 } from './tags.js';
 
 export type {
+  LyricsWord,
   LyricsLine,
   LyricsDTO,
   LyricsCandidateDTO,
