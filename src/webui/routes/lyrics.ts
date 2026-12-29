@@ -18,14 +18,14 @@ import { writeError, writeJson } from '../http-helpers.js';
 
 type QueueItem = Awaited<ReturnType<typeof getPlayQueue>>['items'][number];
 
-/** A track's lyrics do not change, so an answered lookup is held for an hour. */
+/** A word-timed answer or an instrumental does not change, so it is held for an hour. */
 const HIT_TTL_SECONDS = 3600;
 
 /**
- * A miss expires sooner, since queue metadata arrives by best-effort enrichment and an entry with
- * no artist yet can become searchable moments later.
+ * Line-only, plain and empty answers expire quickly: the Mac word-timing worker writes `.ttml`
+ * sidecars beside queued tracks, and the next lookup must see them without a restart.
  */
-const MISS_TTL_SECONDS = 60;
+const MISS_TTL_SECONDS = 10;
 
 // `Cache` fixes one TTL per instance, so hits and misses need separate stores.
 const hitCache = new Cache<LyricsDTO>(HIT_TTL_SECONDS);
@@ -34,6 +34,14 @@ const missCache = new Cache<LyricsDTO>(MISS_TTL_SECONDS);
 /** A DTO with no text and no instrumental flag is a miss to retry, not an answer to hold. */
 function isAnswered(dto: LyricsDTO): boolean {
   return dto.hasSynced || dto.unsynced !== undefined || dto.isInstrumental;
+}
+
+function hasWordCues(dto: LyricsDTO): boolean {
+  return (
+    dto.hasSynced &&
+    Array.isArray(dto.synced) &&
+    dto.synced.some((line) => Array.isArray(line.words) && line.words.length > 0)
+  );
 }
 
 type LookupOutcome =
@@ -73,7 +81,8 @@ async function lookupLyrics(config: Config, client: NavidromeClient, songId: str
     return { ok: false, status: 502, message: 'Lyrics lookup failed' };
   }
 
-  const store = isAnswered(dto) ? hitCache : missCache;
+  const stable = isAnswered(dto) && (hasWordCues(dto) || dto.isInstrumental);
+  const store = stable ? hitCache : missCache;
   store.set(songId, dto);
   return { ok: true, dto };
 }
