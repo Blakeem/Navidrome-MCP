@@ -5,6 +5,7 @@ import { byId, setHidden } from './dom.js';
 import { keepAddSongsInPlace } from './guest-add.js';
 import { lyricsFor } from './lyrics-data.js';
 import { findActiveLine } from './lyrics-sync.js';
+import { paintLyricWords, renderLyricText } from './lyrics-words.js';
 import { positionSeconds } from './playback-clock.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,8 +57,10 @@ export function showGuestLyrics(songId, isRadio) {
 
 export function tickGuestLyrics() {
   if (timedLines.length === 0) return;
-  const found = findActiveLine(timedLines, positionSeconds() * 1000, cursor);
+  const timeMs = positionSeconds() * 1000;
+  const found = findActiveLine(timedLines, timeMs, cursor);
   cursor = found.cursor;
+  paintLyricWords(rows[found.index], timeMs);
   if (found.index === activeIndex) return;
   rows[activeIndex]?.classList.remove('active');
   activeIndex = found.index;
@@ -93,16 +96,18 @@ function showLyrics(dto) {
   }
   const timed = dto.hasSynced === true && Array.isArray(dto.synced) ? dto.synced : [];
   const plain = typeof dto.unsynced === 'string' ? dto.unsynced : '';
-  const texts = timed.length > 0 ? timed.map((line) => line.text) : plain.split(/\r?\n/);
-  if (texts.every((text) => text.trim() === '')) {
+  const lines =
+    timed.length > 0 ? timed : plain.split(/\r?\n/).map((text) => ({ text, words: undefined }));
+  if (lines.every((line) => (typeof line.text === 'string' ? line.text.trim() : '') === '')) {
     status.textContent = 'No lyrics found for this track.';
     return;
   }
   status.textContent = '';
-  // Lyrics are untrusted third-party text, so they go through textContent only.
-  rows = texts.map((text) => {
+  // Lyrics are untrusted third-party text, so they go through textContent only. Word-timed lines
+  // render word spans; ordinary lines keep one text node.
+  rows = lines.map((line) => {
     const li = document.createElement('li');
-    li.textContent = text;
+    renderLyricText(li, line);
     return li;
   });
   timedLines = timed;

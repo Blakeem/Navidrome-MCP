@@ -4,11 +4,22 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+export interface LyricsWord {
+  /** Original substring from the line, including spaces and punctuation when present. */
+  text: string;
+  /** Word start in milliseconds. Null for a gap between timed words. */
+  startMs: number | null;
+  /** Word end in milliseconds. Null when the server did not provide one or for a gap. */
+  endMs: number | null;
+}
+
 export interface LyricsLine {
   timeMs: number;
   /** When this line stops being the current line. */
   endMs: number;
   text: string;
+  /** Exact line slices with word timing when the server supplies karaoke cues. */
+  words?: LyricsWord[];
 }
 
 export interface LyricsDTO {

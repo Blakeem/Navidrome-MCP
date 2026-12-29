@@ -8,7 +8,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { NavidromeClient } from '../../../src/client/navidrome-client.js';
 import { makeTestConfig } from '../../helpers/test-config.js';
 import { createMockClient } from '../../factories/mock-client.js';
-import { buildLyricsLookup, resolveLyricsByMetadata } from '../../../src/tools/lyrics.js';
+import {
+  buildLyricsLookup,
+  getLyricsByIdentity,
+  resolveLyricsByMetadata,
+} from '../../../src/tools/lyrics.js';
 import { parseLocalLyrics, LAST_LINE_FALLBACK_MS } from '../../../src/transformers/lyrics-tag.js';
 
 const config = makeTestConfig({ lrclibUserAgent: 'TestAgent/1.0', lrclibBase: 'https://lrclib.net' });
@@ -414,6 +418,107 @@ describe('local file lyrics source', () => {
 
     expect(result.provider).toBe('lrclib');
     expect(result.hasSynced).toBe(true);
+  });
+});
+
+describe('enhanced Subsonic word timing', () => {
+  const lyrics = "Tout d'abord les valentins célébrèrent";
+  const enhancedBody = {
+    lyricsList: {
+      structuredLyrics: [
+        {
+          kind: 'main',
+          synced: true,
+          line: [{ start: 16_120, value: lyrics }],
+          cueLine: [
+            {
+              index: 0,
+              start: 16_120,
+              end: 19_921,
+              value: lyrics,
+              cue: [
+                { value: 'Tout', start: 16_120, end: 16_600, byteStart: 0, byteEnd: 3 },
+                { value: "d'abord", start: 16_640, end: 17_560, byteStart: 5, byteEnd: 11 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('uses enhanced cues from the local source and keeps line content when they are missing', async () => {
+    const client = createMockClient();
+    client.requestWithLibraryFilter.mockResolvedValue({ lyrics: JSON.stringify([localEntry()]) });
+    client.subsonicRequest.mockResolvedValue(enhancedBody);
+
+    const result = await resolveLyricsByMetadata(
+      config,
+      { title: 'T', artist: 'A' },
+      { local: { client: client as unknown as NavidromeClient, songId: 'song-1' }, allowLrclib: false }
+    );
+
+    expect(client.subsonicRequest).toHaveBeenCalledWith('/getLyricsBySongId', {
+      id: 'song-1',
+      enhanced: 'true',
+    });
+    expect(result.provider).toBe('local');
+    expect(result.hasSynced).toBe(true);
+    expect(result.synced?.[0]).toMatchObject({
+      timeMs: 16_120,
+      endMs: 19_921,
+      text: lyrics,
+    });
+    expect(result.synced?.[0]?.words?.filter((word) => word.startMs !== null)).toEqual([
+      { text: 'Tout', startMs: 16_120, endMs: 16_600 },
+      { text: "d'abord", startMs: 16_640, endMs: 17_560 },
+    ]);
+  });
+
+  it('falls back to the native song row when the enhanced request fails', async () => {
+    const client = createMockClient();
+    client.requestWithLibraryFilter.mockResolvedValue({ lyrics: JSON.stringify([localEntry()]) });
+    client.subsonicRequest.mockRejectedValue(new Error('not supported'));
+
+    const result = await resolveLyricsByMetadata(
+      config,
+      { title: 'T', artist: 'A' },
+      { local: { client: client as unknown as NavidromeClient, songId: 'song-1' }, allowLrclib: false }
+    );
+
+    expect(result.hasSynced).toBe(true);
+    expect(result.synced?.[0]?.text).toBe('Local line one which is comfortably long');
+    expect(result.synced?.[0]?.words).toBeUndefined();
+  });
+
+  it('returns enhanced words from the MCP song-id lookup as well as the web resolver', async () => {
+    const client = createMockClient();
+    client.requestWithLibraryFilter.mockResolvedValue({
+      title: 'Noël est arrivé',
+      artist: 'Les Trois Accords',
+      duration: 192,
+      lyrics: JSON.stringify([localEntry()]),
+    });
+    client.subsonicRequest.mockResolvedValue(enhancedBody);
+    const fetchSpy = vi.fn();
+    global.fetch = fetchSpy;
+
+    const result = await getLyricsByIdentity(
+      makeTestConfig({ features: { lyrics: false } }),
+      client as unknown as NavidromeClient,
+      { songId: 'song-1' }
+    );
+
+    expect(client.subsonicRequest).toHaveBeenCalledWith('/getLyricsBySongId', {
+      id: 'song-1',
+      enhanced: 'true',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.synced?.[0]?.words?.map((word) => word.text).join('')).toBe(lyrics);
   });
 });
 

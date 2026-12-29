@@ -30,6 +30,7 @@ import {
   type LocalLyricsResult,
   type TimedMarker,
 } from '../transformers/lyrics-tag.js';
+import { parseSubsonicEnhancedLyrics } from '../transformers/lyrics-subsonic.js';
 import { normTitle } from '../utils/normalize-title.js';
 import { searchSongs } from './search/index.js';
 
@@ -151,6 +152,35 @@ function readRowText(row: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+async function enhanceLocalLyrics(
+  client: NavidromeClient,
+  songId: string,
+  native: LocalLyricsResult | null,
+  durationMs?: number,
+): Promise<LocalLyricsResult | null> {
+  // The native song row loses word timing; the enhanced OpenSubsonic response keeps the per-word
+  // cues from TTML / enhanced LRC. A server that lacks the extension falls back to the line data.
+  try {
+    const enhancedBody = await client.subsonicRequest('/getLyricsBySongId', {
+      id: songId,
+      enhanced: 'true',
+    });
+    const enhanced = parseSubsonicEnhancedLyrics(enhancedBody, durationMs);
+    if (enhanced !== null) {
+      const unsynced = native?.unsynced;
+      return {
+        hasSynced: true,
+        synced: enhanced,
+        ...(unsynced !== undefined ? { unsynced } : {}),
+      };
+    }
+  } catch (error) {
+    logger.debug('enhanceLocalLyrics: enhanced Subsonic lyrics unavailable:', errorMessage(error));
+  }
+
+  return native;
+}
+
 async function fetchLocalLyrics(
   client: NavidromeClient,
   songId: string,
@@ -159,7 +189,8 @@ async function fetchLocalLyrics(
   const row = await fetchSongRow(client, songId);
   if (row === null) return null;
 
-  return parseLocalLyrics(row['lyrics'], durationMs);
+  const native = parseLocalLyrics(row['lyrics'], durationMs);
+  return await enhanceLocalLyrics(client, songId, native, durationMs);
 }
 
 async function readLocalLyrics(source: LocalLyricsSource, durationMs?: number): Promise<LocalLyricsResult | null> {
@@ -591,8 +622,15 @@ async function resolveBySongId(
   });
 
   // The row is already in hand, so the resolver parses its tag instead of fetching the row again.
+  // Enhanced cues still need their own request because the song row only carries line timing.
+  const local = await enhanceLocalLyrics(
+    client,
+    songId,
+    parseLocalLyrics(row['lyrics'], lookup.metadata.durationMs),
+    lookup.metadata.durationMs,
+  );
   return await resolveLyricsByMetadata(config, lookup.metadata, {
-    local: { lyrics: parseLocalLyrics(row['lyrics'], lookup.metadata.durationMs) },
+    local: { lyrics: local },
     allowLrclib: allowLrclib && lookup.searchable,
   });
 }

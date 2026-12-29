@@ -3,6 +3,7 @@ import { snapLyricsClock } from './lyrics-clock.js';
 import { lyricsFor } from './lyrics-data.js';
 import { followLines, resetFollow } from './lyrics-follow.js';
 import { setOffsetControlVisible } from './lyrics-prefs.js';
+import { renderLyricText } from './lyrics-words.js';
 
 const lines = byId('lyrics-lines');
 const status = byId('lyrics-status');
@@ -89,7 +90,8 @@ function renderNoLyrics(dto) {
   renderPlacard('No lyrics found', note);
 }
 
-function lyricsLineEl(text, index) {
+function lyricsLineEl(line, index) {
+  const text = typeof line.text === 'string' ? line.text : '';
   const li = document.createElement('li');
   // A native button gives a keyboard and screen-reader path to the seek.
   // A blank row has no name to announce.
@@ -99,14 +101,15 @@ function lyricsLineEl(text, index) {
   // Only a timed row can be tapped to seek, so only a timed row is indexed.
   if (index !== null) li.dataset.index = String(index);
 
-  // Lyrics are untrusted third-party text, so they go through textContent only.
+  // Lyrics are untrusted third-party text, so they go through textContent only. A word-timed line
+  // becomes spans; an ordinary line keeps its single text node.
   if (seekBtn === null) {
-    li.textContent = text;
+    renderLyricText(li, line);
     return li;
   }
   seekBtn.type = 'button';
   seekBtn.className = 'lyric-seek';
-  seekBtn.textContent = text;
+  renderLyricText(seekBtn, line);
   li.appendChild(seekBtn);
   return li;
 }
@@ -122,8 +125,10 @@ function renderLyricsLines(dto) {
   }
 
   clearLyricsBody();
-  if (timed.length > 0) rows = timed.map((line, index) => lyricsLineEl(line.text, index));
-  else if (plain.trim() !== '') rows = plain.split(/\r?\n/).map((text) => lyricsLineEl(text, null));
+  if (timed.length > 0) rows = timed.map((line, index) => lyricsLineEl(line, index));
+  else if (plain.trim() !== '') {
+    rows = plain.split(/\r?\n/).map((text) => lyricsLineEl({ text }, null));
+  }
 
   if (rows.length === 0) {
     renderNoLyrics(dto);
