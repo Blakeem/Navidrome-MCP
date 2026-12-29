@@ -163,12 +163,15 @@ export async function fetchWithTimeout(
   const maxAttempts = retryPolicy === 'safe' ? 2 : 1;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+    }, timeoutMs);
     const callerSignal = init.signal;
     const signal =
       callerSignal !== null && callerSignal !== undefined
-        ? AbortSignal.any([callerSignal, timeoutSignal])
-        : timeoutSignal;
+        ? AbortSignal.any([callerSignal, controller.signal])
+        : controller.signal;
 
     try {
       if (respectProxy && hasProxyEnvConfigured()) {
@@ -193,6 +196,10 @@ export async function fetchWithTimeout(
         );
         continue;
       }
+    } finally {
+      // The timer only guards waiting for the response. Leaving it armed through body streaming
+      // aborts an unconsumed or already-cancelled body later and emits an unhandled stream error.
+      clearTimeout(timeoutId);
     }
   }
 
