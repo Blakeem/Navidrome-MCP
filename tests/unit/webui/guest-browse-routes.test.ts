@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerResponse } from 'node:http';
 import type { NavidromeClient } from '../../../src/client/navidrome-client.js';
 import type { GuestSession } from '../../../src/webui/auth/auth-store.js';
-import { ArtistIndex, indexLetter } from '../../../src/webui/artist-index.js';
+import { ArtistIndex, indexLetter, missedArticle } from '../../../src/webui/artist-index.js';
 import { GuestQueue } from '../../../src/webui/jukebox/guest-queue.js';
 import { handleGuestAlbumSongs, handleGuestArtistAlbums, handleGuestArtists } from '../../../src/webui/routes/guest-browse.js';
 import { createMockClient, type MockNavidromeClient } from '../../factories/mock-client.js';
@@ -79,8 +79,33 @@ describe('indexLetter', () => {
   });
 });
 
+describe('missedArticle', () => {
+  it.each([
+    ['the olllam', 'the olllam', 'olllam'],
+    ['THE BAND', 'the band', 'band'],
+    ['The Beatles', 'beatles', 'beatles'],
+    // A server set to keep articles keeps this one.
+    ['The Beatles', 'the beatles', 'the beatles'],
+    ['LA Riots', 'la riots', 'la riots'],
+    ['Therapy?', 'therapy?', 'therapy?'],
+  ])('sorts %s, stored as %s, by %s', (name, stored, sorted) => {
+    expect(missedArticle(name, stored)).toBe(sorted);
+  });
+});
+
 describe('ArtistIndex', () => {
   const build = (now: () => number): ArtistIndex => new ArtistIndex(client as unknown as NavidromeClient, now);
+
+  it('files a lower-case "the" under the next word, in order among its neighbors', async () => {
+    const row = (name: string, orderArtistName: string): Record<string, unknown> => ({ id: orderArtistName.replace(/\W/g, ''), name, orderArtistName, albumCount: 1 });
+    const rows = [row('Oasis', 'oasis'), row('Orbital', 'orbital'), row('the olllam', 'the olllam'), row('Therapy?', 'therapy?')];
+    client.requestWithLibraryFilterAndMeta.mockResolvedValue({ data: rows, total: rows.length });
+    const index = build(() => 0);
+
+    expect((await index.artists('O')).map(({ name }) => name)).toEqual(['Oasis', 'the olllam', 'Orbital']);
+    expect((await index.artists('T')).map(({ name }) => name)).toEqual(['Therapy?']);
+  });
+
 
   it('reads Navidrome once for concurrent readers, then again after five minutes', async () => {
     let time = 0;

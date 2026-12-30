@@ -19,9 +19,22 @@ interface IndexedArtist {
   albumCount: number;
 }
 
+interface SortedArtist {
+  sortName: string;
+  artist: IndexedArtist;
+}
+
 interface LetterCount {
   letter: string;
   count: number;
+}
+
+/**
+ * Navidrome's sort name drops a leading article, so The Beatles files under B. Its match is case-sensitive, so
+ * "the olllam" keeps its article there, and only that spelling is fixed here. "The" itself is left as the server has it.
+ */
+export function missedArticle(name: string, sortName: string): string {
+  return /^the\s/i.test(name) && !name.startsWith('The') ? sortName.replace(/^the\s+/i, '') : sortName;
 }
 
 /** The first letter or digit decides, so a name in quotes files under its own letter. */
@@ -78,20 +91,28 @@ export class ArtistIndex {
       logger.warn(`webui: the artist list holds only the first ${String(INDEX_ARTIST_CAP)} of ${String(total)} artists`);
     }
 
-    const letters = new Map<string, IndexedArtist[]>();
+    const letters = new Map<string, SortedArtist[]>();
+    const moved: Array<SortedArtist & { letter: string }> = [];
     for (const row of Array.isArray(data) ? (data as unknown[]) : []) {
       if (typeof row !== 'object' || row === null) continue;
       const { id, name, orderArtistName, albumCount } = row as Record<string, unknown>;
       if (typeof id !== 'string' || typeof name !== 'string') continue;
-      // Navidrome's sort name drops a leading article, so The Beatles files under B.
-      const sortName = typeof orderArtistName === 'string' && orderArtistName !== '' ? orderArtistName : name;
+      const serverSortName = typeof orderArtistName === 'string' && orderArtistName !== '' ? orderArtistName : name;
+      const sortName = missedArticle(name, serverSortName);
       const letter = indexLetter(sortName);
-      const artist = { id, name, albumCount: typeof albumCount === 'number' ? albumCount : 0 };
-      const group = letters.get(letter);
-      if (group === undefined) letters.set(letter, [artist]);
-      else group.push(artist);
+      const entry = { sortName, artist: { id, name, albumCount: typeof albumCount === 'number' ? albumCount : 0 } };
+      const group = letters.get(letter) ?? [];
+      letters.set(letter, group);
+      if (sortName === serverSortName) group.push(entry);
+      else moved.push({ ...entry, letter });
     }
-    return letters;
+    // The rows arrive in Navidrome's order, so only an artist whose sort name changed needs a new place.
+    for (const { letter, ...entry } of moved) {
+      const group = letters.get(letter) ?? [];
+      const next = group.findIndex((other) => other.sortName > entry.sortName);
+      group.splice(next === -1 ? group.length : next, 0, entry);
+    }
+    return new Map([...letters].map(([letter, group]) => [letter, group.map(({ artist }) => artist)]));
   }
 }
 
