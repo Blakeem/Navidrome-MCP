@@ -111,12 +111,25 @@
         <h3 id="guest-add-title">Add songs</h3>
         <span class="guest-slots" id="guest-slots"></span>
       </header>
-      <form class="lib-search guest-search" id="guest-search-form" role="search">
-        <input type="search" id="guest-search-input" aria-label="Search songs" maxlength="100" autocomplete="off" required />
-        <button type="submit" class="primary-btn">Search</button>
-      </form>
-      <p class="guest-add-status" id="guest-search-status" aria-live="polite"></p>
-      <ol class="queue-list guest-results" id="guest-results"></ol>
+      <div class="modal-tabs guest-tabs" id="guest-tabs" role="tablist" aria-label="Find songs">
+        <button type="button" class="modal-tab is-active" id="guest-tab-search" role="tab" aria-selected="true" aria-controls="guest-search-pane">Search</button>
+        <button type="button" class="modal-tab" id="guest-tab-browse" role="tab" aria-selected="false" tabindex="-1" aria-controls="guest-browse-pane">Browse</button>
+      </div>
+      <div id="guest-search-pane" role="tabpanel" aria-labelledby="guest-tab-search">
+        <form class="lib-search guest-search" id="guest-search-form" role="search">
+          <input type="search" id="guest-search-input" aria-label="Search songs" maxlength="100" autocomplete="off" required />
+          <button type="submit" class="primary-btn">Search</button>
+        </form>
+        <p class="guest-add-status" id="guest-search-status" aria-live="polite"></p>
+        <ol class="queue-list guest-results" id="guest-results"></ol>
+      </div>
+      <div id="guest-browse-pane" role="tabpanel" aria-labelledby="guest-tab-browse" hidden>
+        <div class="letter-bar" id="guest-letters" role="group" aria-label="Artists by letter"></div>
+        <button type="button" class="btn-secondary small guest-browse-back" id="guest-browse-back" hidden><svg viewBox="0 -960 960 960" aria-hidden="true"><path fill="currentColor" d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></svg><span id="guest-browse-back-label"></span></button>
+        <h4 class="guest-browse-title" id="guest-browse-title" tabindex="-1" hidden></h4>
+        <p class="guest-add-status" id="guest-browse-status" aria-live="polite"></p>
+        <ol class="queue-list guest-results" id="guest-browse-list"></ol>
+      </div>
     </section>
   </main>
 

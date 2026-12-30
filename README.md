@@ -53,7 +53,7 @@ A web player at `http://localhost:8808/admin` controls local playback from any b
   <a href="images/remote-phone-large.png"><img src="images/remote-phone-small.png" alt="Jukebox Remote on a phone" width="47%"></a>
 </p>
 
-The **Play Music** window searches artists, albums, and songs. An artist expands to its albums, and an album to its songs. The window also starts any playlist, your starred songs, or your starred albums. Each pick adds to the queue or replaces it, with an option to shuffle songs or albums. So the page works as a remote without the assistant.
+The **Play Music** window searches artists, albums, and songs, and its **Browse** tab lists every artist by first letter. An artist expands to its albums, and an album to its songs. The window also starts any playlist, your starred songs, or your starred albums. Each pick adds to the queue or replaces it, with an option to shuffle songs or albums. So the page works as a remote without the assistant.
 
 [![Play Music window](images/play-music-small.png)](images/play-music-large.png)
 
@@ -212,11 +212,11 @@ To host from a phone, also set **Admin login allowed from** to **The local netwo
 
 The **Jukebox** icon shows the open code again. **New code** stops the current code and can also sign the guests out. **Close the jukebox** signs every guest out and stops the code.
 
-A guest scans the code, and the guest page opens and signs them in. A welcome message says how long access lasts and how many songs they can add, and it takes an optional nickname. A guest can change the nickname later with the Change name button. The guest page shows the current song, the queue, lyrics, and the visualizer. Guests search the library and add songs to the end of the queue. They can remove their own songs before those start. Guests can't skip, pause, or change the volume. When a guest's session ends, the guest page says why.
+A guest scans the code, and the guest page opens and signs them in. A welcome message says how long access lasts and how many songs they can add, and it takes an optional nickname. A guest can change the nickname later with the Change name button. The guest page shows the current song, the queue, lyrics, and the visualizer. Guests search the library, or browse it by artist and album, and add songs to the end of the queue. They can remove their own songs before those start. Guests can't skip, pause, or change the volume. When a guest's session ends, the guest page says why.
 
 These limits apply to each guest.
 
-- One song added every 5 seconds and 30 searches per minute.
+- One song added every 5 seconds, 30 searches per minute and 60 library pages opened per minute.
 - A song that is already waiting can't be added again.
 - No songs can be added while a radio station plays.
 

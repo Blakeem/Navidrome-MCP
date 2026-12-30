@@ -391,6 +391,7 @@
       </header>
       <div class="modal-tabs" id="play-tabs" role="tablist">
         <button type="button" class="modal-tab is-active" id="play-tab-search" data-tab="search" role="tab" aria-selected="true" aria-controls="play-pane-search">Search</button>
+        <button type="button" class="modal-tab" id="play-tab-browse" data-tab="browse" role="tab" aria-selected="false" aria-controls="play-pane-browse">Browse</button>
         <button type="button" class="modal-tab" id="play-tab-playlists" data-tab="playlists" role="tab" aria-selected="false" aria-controls="play-pane-playlists">Playlists</button>
         <button type="button" class="modal-tab" id="play-tab-favorites" data-tab="favorites" role="tab" aria-selected="false" aria-controls="play-pane-favorites">Favorites</button>
       </div>
@@ -430,6 +431,11 @@
         </div>
         <p class="modal-hint" id="lib-caption" aria-live="polite"></p>
         <div id="lib-results"></div>
+      </div>
+      <div class="modal-pane" id="play-pane-browse" role="tabpanel" aria-labelledby="play-tab-browse" hidden>
+        <div class="letter-bar" id="browse-letters" role="group" aria-label="Artists by letter"></div>
+        <p class="modal-hint" id="browse-status" aria-live="polite"></p>
+        <ul class="lib-list" id="browse-list"></ul>
       </div>
       <div class="modal-pane" id="play-pane-playlists" role="tabpanel" aria-labelledby="play-tab-playlists" hidden>
         <p class="modal-hint" id="playlists-status" aria-live="polite"></p>

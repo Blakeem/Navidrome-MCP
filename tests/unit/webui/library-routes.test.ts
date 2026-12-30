@@ -20,6 +20,7 @@ import { EmptyLibrarySourceError, playLibrarySource } from '../../../src/tools/p
 import {
   handleLibraryAlbumSongs,
   handleLibraryArtistAlbums,
+  handleLibraryArtists,
   handleLibraryFavorites,
   handleLibraryPlay,
   handleLibraryRecent,
@@ -78,6 +79,31 @@ let client: MockNavidromeClient;
 beforeEach(() => {
   vi.clearAllMocks();
   client = createMockClient();
+});
+
+describe('handleLibraryArtists', () => {
+  it('lists the letters, then one letter of artists from the same read', async () => {
+    const client = createMockClient();
+    client.requestWithLibraryFilterAndMeta.mockResolvedValue({ data: [{ id: 'ar-1', name: 'The Beatles', orderArtistName: 'beatles', albumCount: 13 }], total: 1 });
+    const letters = fakeRes();
+    const artists = fakeRes();
+
+    await handleLibraryArtists(letters.res, asClient(client), null);
+    await handleLibraryArtists(artists.res, asClient(client), 'B');
+
+    expect(letters.json()).toEqual({ letters: [{ letter: 'B', count: 1 }] });
+    expect(artists.json()).toEqual({ artists: [{ id: 'ar-1', name: 'The Beatles', albumCount: 13 }] });
+    expect(client.requestWithLibraryFilterAndMeta).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a bad letter with 400 and no Navidrome call', async () => {
+    const client = createMockClient();
+    const cap = fakeRes();
+    await handleLibraryArtists(cap.res, asClient(client), 'ab');
+
+    expect(cap.status()).toBe(400);
+    expect(client.requestWithLibraryFilterAndMeta).not.toHaveBeenCalled();
+  });
 });
 
 describe('handleLibraryRecent', () => {

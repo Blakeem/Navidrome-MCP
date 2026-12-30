@@ -23,6 +23,7 @@ import { HOST_JUKEBOX_LABEL } from './jukebox-names.js';
 
 const MINUTE_MS = 60_000;
 const GUEST_SEARCHES_PER_MINUTE = 30;
+const GUEST_BROWSES_PER_MINUTE = 60;
 const GUEST_ADD_INTERVAL_MS = 5_000;
 // Only these changes can start an entry, drop one from the playlist, or end a song replace.
 const LEDGER_PROPERTIES: ReadonlySet<string> = new Set([
@@ -78,10 +79,11 @@ interface GuestSongRemoval {
 /** `stayed` marks an entry left in place because no mpv was attached, and `skipped` one that started or that mpv no longer holds. */
 type UnstartedRemoval = 'removed' | 'stayed' | 'skipped';
 
-/** Owns the guest ledger and the per-session rate limits of the guest search and add routes, which the host shares. */
+/** Owns the guest ledger and the per-session rate limits of the guest search, browse and add routes, which the host shares. */
 export class GuestQueue {
   readonly ledger = new GuestLedger();
   readonly searches = new TokenBuckets(GUEST_SEARCHES_PER_MINUTE, MINUTE_MS);
+  readonly browses = new TokenBuckets(GUEST_BROWSES_PER_MINUTE, MINUTE_MS);
   private readonly adds = new TokenBuckets(1, GUEST_ADD_INTERVAL_MS);
   private onChange: () => void = () => undefined;
   private addChain: Promise<unknown> = Promise.resolve();
@@ -279,6 +281,7 @@ export class GuestQueue {
 
   prune(): void {
     this.searches.prune();
+    this.browses.prune();
     this.adds.prune();
   }
 

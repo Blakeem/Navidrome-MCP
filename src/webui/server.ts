@@ -37,11 +37,13 @@ import { ADMIN_PAGE_PATH, GUEST_PAGE_PATH } from './page-paths.js';
 import { handleAuthSession, handleJoin, handleLogin, handleLogout } from './routes/auth.js';
 import { handleCover } from './routes/cover.js';
 import { handleEvents, handleGuestEvents } from './routes/events.js';
+import { handleGuestAlbumSongs, handleGuestArtistAlbums, handleGuestArtists } from './routes/guest-browse.js';
 import { handleGuestAdd, handleGuestNickname, handleGuestRemove, handleGuestSearch } from './routes/guest-queue.js';
 import { handleHealth } from './routes/health.js';
 import {
   handleLibraryAlbumSongs,
   handleLibraryArtistAlbums,
+  handleLibraryArtists,
   handleLibraryFavorites,
   handleLibraryPlay,
   handleLibraryRecent,
@@ -454,6 +456,9 @@ const ROUTES: readonly Route[] = [
 
   { method: 'GET',  path: '/api/guest/events',          access: 'jukebox.view',    handle: serveGuestEvents },
   { method: 'GET',  path: '/api/guest/search',          access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestSearch(res, deps.client, deps.guests, deps.auth, session, url.searchParams.get('q'))) },
+  { method: 'GET',  path: '/api/guest/artists',         access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestArtists(res, { ...deps, session }, url.searchParams.get('letter'))) },
+  { method: 'GET',  path: '/api/guest/artist-albums',   access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestArtistAlbums(res, { ...deps, session }, url.searchParams.get('id'))) },
+  { method: 'GET',  path: '/api/guest/album-songs',     access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestAlbumSongs(res, { ...deps, session }, url.searchParams.get('id'))) },
   { method: 'POST', path: '/api/guest/queue',           access: 'jukebox.queue',   handle: guestRoute(({ req, res, deps }, session) => handleGuestAdd(req, res, deps.client, deps.guests, deps.auth, session)) },
   { method: 'POST', path: '/api/guest/queue/remove',    access: 'jukebox.queue',   handle: guestRoute(({ req, res, deps }, session) => handleGuestRemove(req, res, deps.guests, deps.auth, session)) },
   { method: 'POST', path: '/api/guest/nickname',        access: 'jukebox.queue',   handle: guestRoute(({ req, res, deps }, session) => handleGuestNickname(req, res, deps.auth, deps.guests, session)) },
@@ -487,6 +492,7 @@ const ROUTES: readonly Route[] = [
   { method: 'GET',  path: '/api/playlists',             access: 'library.browse',  handle: ({ res, deps }) => handleListPlaylists(res, deps.client) },
   { method: 'GET',  path: '/api/library/recent',        access: 'library.browse',  handle: ({ res, deps }) => handleLibraryRecent(res, deps.client) },
   { method: 'GET',  path: '/api/library/search',        access: 'library.browse',  handle: ({ res, deps, url }) => handleLibrarySearch(res, deps.client, url.searchParams.get('q')) },
+  { method: 'GET',  path: '/api/library/artists',       access: 'library.browse',  handle: ({ res, deps, url }) => handleLibraryArtists(res, deps.client, url.searchParams.get('letter')) },
   { method: 'GET',  path: '/api/library/artist-albums', access: 'library.browse',  handle: ({ res, deps, url }) => handleLibraryArtistAlbums(res, deps.client, url.searchParams.get('id')) },
   { method: 'GET',  path: '/api/library/album-songs',   access: 'library.browse',  handle: ({ res, deps, url }) => handleLibraryAlbumSongs(res, deps.client, url.searchParams.get('id')) },
   { method: 'GET',  path: '/api/library/favorites',     access: 'library.browse',  handle: ({ res, deps }) => handleLibraryFavorites(res, deps.client) },

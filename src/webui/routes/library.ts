@@ -14,7 +14,9 @@ import {
   transformArtistsToDTO,
   transformSongsToDTO,
 } from '../../transformers/index.js';
+import type { AlbumDTO, SongDTO } from '../../types/index.js';
 import { readValidBody, runAction, writeError, writeJson } from '../http-helpers.js';
+import { artistIndexFor, parseLetter } from '../artist-index.js';
 import type { GuestQueue } from '../jukebox/guest-queue.js';
 
 const LIBRARY_RECENT_LIMIT = 5;
@@ -35,7 +37,7 @@ function keepPlayedRows(rows: unknown): unknown[] {
   });
 }
 
-function parseId(rawId: string | null): string | null {
+export function parseLibraryId(rawId: string | null): string | null {
   const parsed = IdSchema.safeParse({ id: rawId });
   return parsed.success ? parsed.data.id : null;
 }
@@ -97,44 +99,58 @@ export async function handleLibrarySearch(
   });
 }
 
+/** With no letter, lists the letters that hold artists. */
+export async function handleLibraryArtists(res: ServerResponse, client: NavidromeClient, rawLetter: string | null): Promise<void> {
+  const parsed = parseLetter(rawLetter);
+  if (!parsed.ok) {
+    writeError(res, 400, 'Invalid letter');
+    return;
+  }
+  return runAction(res, () => artistIndexFor(client).page(parsed.letter));
+}
+
 // `artist_id` also matches albums the artist only features on, which the browse view lists.
+export async function fetchArtistAlbums(client: NavidromeClient, id: string): Promise<AlbumDTO[]> {
+  const rawAlbums = await client.requestWithLibraryFilter<unknown>(
+    `/album?artist_id=${encodeURIComponent(id)}&_sort=maxYear&_order=ASC&_start=0&_end=${LIBRARY_LIST_CAP}`,
+  );
+  return transformAlbumsToDTO(rawAlbums, { keep: ['releaseYear'] });
+}
+
+// `_sort=album` yields disc and track order, matching the album playback path.
+export async function fetchAlbumSongs(client: NavidromeClient, id: string): Promise<SongDTO[]> {
+  const rawSongs = await client.requestWithLibraryFilter<unknown>(
+    `/song?album_id=${encodeURIComponent(id)}&_sort=album&_order=ASC&_start=0&_end=${LIBRARY_LIST_CAP}`,
+  );
+  return transformSongsToDTO(rawSongs, { keep: ['duration'] });
+}
+
 export async function handleLibraryArtistAlbums(
   res: ServerResponse,
   client: NavidromeClient,
   rawId: string | null,
 ): Promise<void> {
-  const id = parseId(rawId);
+  const id = parseLibraryId(rawId);
   if (id === null) {
     writeError(res, 400, 'Invalid id');
     return;
   }
 
-  return runAction(res, async () => {
-    const rawAlbums = await client.requestWithLibraryFilter<unknown>(
-      `/album?artist_id=${encodeURIComponent(id)}&_sort=maxYear&_order=ASC&_start=0&_end=${LIBRARY_LIST_CAP}`,
-    );
-    return { albums: transformAlbumsToDTO(rawAlbums, { keep: ['releaseYear'] }) };
-  });
+  return runAction(res, async () => ({ albums: await fetchArtistAlbums(client, id) }));
 }
 
-// `_sort=album` yields disc and track order, matching the album playback path.
 export async function handleLibraryAlbumSongs(
   res: ServerResponse,
   client: NavidromeClient,
   rawId: string | null,
 ): Promise<void> {
-  const id = parseId(rawId);
+  const id = parseLibraryId(rawId);
   if (id === null) {
     writeError(res, 400, 'Invalid id');
     return;
   }
 
-  return runAction(res, async () => {
-    const rawSongs = await client.requestWithLibraryFilter<unknown>(
-      `/song?album_id=${encodeURIComponent(id)}&_sort=album&_order=ASC&_start=0&_end=${LIBRARY_LIST_CAP}`,
-    );
-    return { songs: transformSongsToDTO(rawSongs, { keep: ['duration'] }) };
-  });
+  return runAction(res, async () => ({ songs: await fetchAlbumSongs(client, id) }));
 }
 
 /** `hostLabels` is the jukebox that labels the loaded songs as the host's, or null when no label applies. */
