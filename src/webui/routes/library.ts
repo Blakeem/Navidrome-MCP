@@ -16,6 +16,7 @@ import {
 } from '../../transformers/index.js';
 import type { AlbumDTO, SongDTO } from '../../types/index.js';
 import { readValidBody, runAction, writeError, writeJson } from '../http-helpers.js';
+import { artistIndexFor, parseLetter } from '../artist-index.js';
 import type { GuestQueue } from '../jukebox/guest-queue.js';
 
 const LIBRARY_RECENT_LIMIT = 5;
@@ -96,6 +97,16 @@ export async function handleLibrarySearch(
     );
     return { artists: result.artists, albums: result.albums, songs: result.songs };
   });
+}
+
+/** With no letter, lists the letters that hold artists. */
+export async function handleLibraryArtists(res: ServerResponse, client: NavidromeClient, rawLetter: string | null): Promise<void> {
+  const parsed = parseLetter(rawLetter);
+  if (!parsed.ok) {
+    writeError(res, 400, 'Invalid letter');
+    return;
+  }
+  return runAction(res, () => artistIndexFor(client).page(parsed.letter));
 }
 
 // `artist_id` also matches albums the artist only features on, which the browse view lists.

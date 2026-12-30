@@ -325,6 +325,7 @@ describe('route access table', () => {
     'GET /api/playlists': GATED,
     'GET /api/library/recent': GATED,
     'GET /api/library/search': GATED,
+    'GET /api/library/artists': GATED,
     'GET /api/library/artist-albums': GATED,
     'GET /api/library/album-songs': GATED,
     'GET /api/library/favorites': GATED,

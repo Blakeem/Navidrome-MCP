@@ -53,7 +53,7 @@ A web player at `http://localhost:8808/admin` controls local playback from any b
   <a href="images/remote-phone-large.png"><img src="images/remote-phone-small.png" alt="Jukebox Remote on a phone" width="47%"></a>
 </p>
 
-The **Play Music** window searches artists, albums, and songs. An artist expands to its albums, and an album to its songs. The window also starts any playlist, your starred songs, or your starred albums. Each pick adds to the queue or replaces it, with an option to shuffle songs or albums. So the page works as a remote without the assistant.
+The **Play Music** window searches artists, albums, and songs, and its **Browse** tab lists every artist by first letter. An artist expands to its albums, and an album to its songs. The window also starts any playlist, your starred songs, or your starred albums. Each pick adds to the queue or replaces it, with an option to shuffle songs or albums. So the page works as a remote without the assistant.
 
 [![Play Music window](images/play-music-small.png)](images/play-music-large.png)
 

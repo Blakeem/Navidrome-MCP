@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerResponse } from 'node:http';
 import type { NavidromeClient } from '../../../src/client/navidrome-client.js';
 import type { GuestSession } from '../../../src/webui/auth/auth-store.js';
-import { ArtistIndex, indexLetter } from '../../../src/webui/jukebox/artist-index.js';
+import { ArtistIndex, indexLetter } from '../../../src/webui/artist-index.js';
 import { GuestQueue } from '../../../src/webui/jukebox/guest-queue.js';
 import { handleGuestAlbumSongs, handleGuestArtistAlbums, handleGuestArtists } from '../../../src/webui/routes/guest-browse.js';
 import { createMockClient, type MockNavidromeClient } from '../../factories/mock-client.js';

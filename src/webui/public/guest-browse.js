@@ -3,6 +3,7 @@
 
 import { getJsonResult } from './api.js';
 import { buildIcon, byId, setHidden, SYMBOL_VIEWBOX } from './dom.js';
+import { markLetter, renderLetterBar } from './letter-bar.js';
 
 const NO_ANSWER = 'The player did not answer. Check the connection and try again.';
 const PICK_LETTER = 'Pick a letter to see its artists.';
@@ -86,25 +87,14 @@ async function loadLetters() {
   const letters = await load('/api/guest/artists', 'letters');
   if (letters === null) return;
   lettersLoaded = true;
-  letterBar.replaceChildren(...letters.map(buildLetter));
+  renderLetterBar(letterBar, letters, (letter) => void openLetter(letter));
   status.textContent = letters.length === 0 ? 'The library has no artists.' : PICK_LETTER;
 }
 
-function buildLetter({ letter }) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'btn-secondary guest-letter';
-  button.textContent = letter;
-  button.setAttribute('aria-label', letter === '#' ? 'Artists that start with a number or symbol' : `Artists that start with ${letter}`);
-  button.setAttribute('aria-pressed', 'false');
-  button.addEventListener('click', () => void openLetter(letter, button));
-  return button;
-}
-
-async function openLetter(letter, button) {
+async function openLetter(letter) {
   const artists = await load(`/api/guest/artists?letter=${encodeURIComponent(letter)}`, 'artists');
   if (artists === null) return;
-  for (const other of letterBar.children) other.setAttribute('aria-pressed', String(other === button));
+  markLetter(letterBar, letter);
   trail = [];
   openView(`Artists: ${letter}`, artists.map((artist) =>
     buildBrowseRow(artist.name, countLabel(artist.albumCount, 'album'), () => openArtist(artist))));

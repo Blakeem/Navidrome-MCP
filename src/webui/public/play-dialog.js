@@ -1,3 +1,4 @@
+import { openBrowsePane } from './browse-pane.js';
 import { byId } from './dom.js';
 import { loadFavoritesPane } from './favorites-pane.js';
 import { relabelLibraryActions } from './library-tree.js';
@@ -12,6 +13,7 @@ const openButton = byId('open-play-dialog');
 const tabList = byId('play-tabs');
 const TABS = {
   search: { tab: byId('play-tab-search'), pane: byId('play-pane-search') },
+  browse: { tab: byId('play-tab-browse'), pane: byId('play-pane-browse') },
   playlists: { tab: byId('play-tab-playlists'), pane: byId('play-pane-playlists') },
   favorites: { tab: byId('play-tab-favorites'), pane: byId('play-pane-favorites') },
 };
@@ -44,6 +46,7 @@ function switchTab(name) {
     tab.tabIndex = active ? 0 : -1;
     pane.hidden = !active;
   }
+  if (name === 'browse') void openBrowsePane();
 }
 
 // The ARIA tab pattern expects arrow-key movement, so the arrows, Home and End switch tabs.

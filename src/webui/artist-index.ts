@@ -1,11 +1,12 @@
 /**
- * Navidrome MCP Server - Artist index for guest browsing
+ * Navidrome MCP Server - Artist index for browsing by letter
  * Copyright (C) 2025
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { NavidromeClient } from '../../client/navidrome-client.js';
-import { logger } from '../../utils/logger.js';
+import type { NavidromeClient } from '../client/navidrome-client.js';
+import { ArtistLetterSchema } from '../schemas/index.js';
+import { logger } from '../utils/logger.js';
 
 /** Holds digits, symbols and scripts outside A to Z. */
 const OTHER_LETTER = '#';
@@ -31,7 +32,7 @@ export function indexLetter(sortName: string): string {
 
 /**
  * Navidrome cannot filter artists by first letter, so the full list is read once and shared by every
- * guest until it expires. Concurrent readers share one request.
+ * page until it expires. Concurrent readers share one request.
  */
 export class ArtistIndex {
   private loaded: { letters: Promise<Map<string, IndexedArtist[]>>; expiresAt: number } | null = null;
@@ -52,11 +53,16 @@ export class ArtistIndex {
     return (await this.read()).get(letter) ?? [];
   }
 
+  /** The answer both artist routes give: one letter, or with no letter the letters that hold artists. */
+  async page(letter: string | null): Promise<{ letters: LetterCount[] } | { artists: IndexedArtist[] }> {
+    return letter === null ? { letters: await this.letters() } : { artists: await this.artists(letter) };
+  }
+
   private read(): Promise<Map<string, IndexedArtist[]>> {
     if (this.loaded !== null && this.loaded.expiresAt > this.now()) return this.loaded.letters;
     const entry = { letters: this.fetchLetters(), expiresAt: this.now() + INDEX_TTL_MS };
     this.loaded = entry;
-    // A failed read is dropped, so the next guest tries again.
+    // A failed read is dropped, so the next reader tries again.
     entry.letters.catch(() => {
       if (this.loaded === entry) this.loaded = null;
     });
@@ -69,7 +75,7 @@ export class ArtistIndex {
       `/artist?role=maincredit&_sort=name&_order=ASC&_start=0&_end=${String(INDEX_ARTIST_CAP)}`,
     );
     if (total !== null && total > INDEX_ARTIST_CAP) {
-      logger.warn(`webui: guests can browse only the first ${String(INDEX_ARTIST_CAP)} of ${String(total)} artists`);
+      logger.warn(`webui: the artist list holds only the first ${String(INDEX_ARTIST_CAP)} of ${String(total)} artists`);
     }
 
     const letters = new Map<string, IndexedArtist[]>();
@@ -87,4 +93,21 @@ export class ArtistIndex {
     }
     return letters;
   }
+}
+
+const indexes = new WeakMap<NavidromeClient, ArtistIndex>();
+
+export function artistIndexFor(client: NavidromeClient): ArtistIndex {
+  const existing = indexes.get(client);
+  if (existing !== undefined) return existing;
+  const created = new ArtistIndex(client);
+  indexes.set(client, created);
+  return created;
+}
+
+/** Null means no letter was asked for. */
+export function parseLetter(rawLetter: string | null): { ok: true; letter: string | null } | { ok: false } {
+  if (rawLetter === null) return { ok: true, letter: null };
+  const parsed = ArtistLetterSchema.safeParse(rawLetter);
+  return parsed.success ? { ok: true, letter: parsed.data } : { ok: false };
 }

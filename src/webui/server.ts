@@ -43,6 +43,7 @@ import { handleHealth } from './routes/health.js';
 import {
   handleLibraryAlbumSongs,
   handleLibraryArtistAlbums,
+  handleLibraryArtists,
   handleLibraryFavorites,
   handleLibraryPlay,
   handleLibraryRecent,
@@ -491,6 +492,7 @@ const ROUTES: readonly Route[] = [
   { method: 'GET',  path: '/api/playlists',             access: 'library.browse',  handle: ({ res, deps }) => handleListPlaylists(res, deps.client) },
   { method: 'GET',  path: '/api/library/recent',        access: 'library.browse',  handle: ({ res, deps }) => handleLibraryRecent(res, deps.client) },
   { method: 'GET',  path: '/api/library/search',        access: 'library.browse',  handle: ({ res, deps, url }) => handleLibrarySearch(res, deps.client, url.searchParams.get('q')) },
+  { method: 'GET',  path: '/api/library/artists',       access: 'library.browse',  handle: ({ res, deps, url }) => handleLibraryArtists(res, deps.client, url.searchParams.get('letter')) },
   { method: 'GET',  path: '/api/library/artist-albums', access: 'library.browse',  handle: ({ res, deps, url }) => handleLibraryArtistAlbums(res, deps.client, url.searchParams.get('id')) },
   { method: 'GET',  path: '/api/library/album-songs',   access: 'library.browse',  handle: ({ res, deps, url }) => handleLibraryAlbumSongs(res, deps.client, url.searchParams.get('id')) },
   { method: 'GET',  path: '/api/library/favorites',     access: 'library.browse',  handle: ({ res, deps }) => handleLibraryFavorites(res, deps.client) },
