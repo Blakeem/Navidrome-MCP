@@ -1839,6 +1839,27 @@ body.stream-evicted::after {
 .guest-search { padding: 0 14px 6px; }
 .guest-add-status { margin: 0; padding: 4px 14px; font-size: 0.9rem; color: var(--text-muted); }
 .guest-results { max-height: 40svh; }
+.guest-tabs { margin: 0 14px 10px; }
+.guest-letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+  gap: 6px;
+  padding: 0 14px 6px;
+}
+.guest-letters[hidden] { display: none; }
+.guest-letter { min-height: 40px; padding: 4px; }
+.guest-letter[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.guest-browse-back { max-width: calc(100% - 28px); margin: 0 14px 6px; }
+.guest-browse-back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guest-browse-title { margin: 0; padding: 4px 14px; font-size: 1rem; overflow-wrap: anywhere; }
+/* Focus lands here only by script, after a tapped row opens. */
+.guest-browse-title:focus { outline: none; }
+.guest-browse-row { width: 100%; min-height: 48px; }
+.guest-browse-icon { flex: none; width: 20px; height: 20px; }
 /* The minimum width fits the longest label, so the row stays still while the label changes. */
 .guest-add-btn { flex: none; min-width: 8.5rem; padding-inline: 12px; }
 .guest-add-btn[data-state="pending"],

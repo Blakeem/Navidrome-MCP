@@ -4,6 +4,7 @@
 import { getJsonResult, postJson } from './api.js';
 import { buildIcon, byId, ICON_CHECK, setHidden, SYMBOL_VIEWBOX } from './dom.js';
 import { answerSettled, ANSWER_GRACE_MS, buttonState, queuedSongs, sendAdds } from './guest-add-state.js';
+import { bindGuestBrowse, resetGuestBrowse } from './guest-browse.js';
 import { announce, clearNotice, notify } from './messages.js';
 import { removeConfirmText } from './queue-list.js';
 import { formatTime } from './time-format.js';
@@ -49,6 +50,7 @@ export function bindGuestAdd() {
     event.preventDefault();
     void search(input.value);
   });
+  bindGuestBrowse({ build: buildResultRow, paint: paintButtons });
 }
 
 // Every join card hides the section and ends the session, so nothing the session started may show in a later one.
@@ -63,6 +65,7 @@ export function showGuestAdd(visible) {
   answers.clear();
   searchStatus.textContent = '';
   results.replaceChildren();
+  resetGuestBrowse();
   clearNotice();
 }
 
@@ -143,7 +146,7 @@ function paintButtons() {
   pruneAnswers();
   const view = { pending, removing, answers, mine: queued.mine, others: queued.others };
   const openSlots = remaining - pending.size;
-  for (const button of results.querySelectorAll('button.guest-add-btn')) {
+  for (const button of section.querySelectorAll('button.guest-add-btn')) {
     paintButton(button, buttonState(button.dataset.songId, view), openSlots);
   }
 }

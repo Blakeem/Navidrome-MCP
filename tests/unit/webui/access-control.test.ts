@@ -40,6 +40,7 @@ vi.mock('node:os', async (importOriginal) => {
 });
 vi.mock('../../../src/webui/routes/controls.js', async (importOriginal) => stubbed.stubHandlers(await importOriginal()));
 vi.mock('../../../src/webui/routes/cover.js', async (importOriginal) => stubbed.stubHandlers(await importOriginal()));
+vi.mock('../../../src/webui/routes/guest-browse.js', async (importOriginal) => stubbed.stubHandlers(await importOriginal()));
 vi.mock('../../../src/webui/routes/health.js', async (importOriginal) => stubbed.stubHandlers(await importOriginal()));
 vi.mock('../../../src/webui/routes/library.js', async (importOriginal) => stubbed.stubHandlers(await importOriginal()));
 vi.mock('../../../src/webui/routes/lyrics.js', async (importOriginal) => stubbed.stubHandlers(await importOriginal()));
@@ -302,6 +303,9 @@ describe('route access table', () => {
     'GET /api/jukebox/bans': JUKEBOX_MANAGE,
     'POST /api/jukebox/bans/remove': { ...JUKEBOX_MANAGE, admin: 400 },
     'GET /api/guest/search': JUKEBOX_QUEUE,
+    'GET /api/guest/artists': JUKEBOX_VIEW,
+    'GET /api/guest/artist-albums': JUKEBOX_VIEW,
+    'GET /api/guest/album-songs': JUKEBOX_VIEW,
     'POST /api/guest/queue': JUKEBOX_QUEUE,
     'POST /api/guest/queue/remove': JUKEBOX_QUEUE,
     'POST /api/guest/nickname': JUKEBOX_QUEUE,

@@ -1,0 +1,90 @@
+/**
+ * Navidrome MCP Server - Artist index for guest browsing
+ * Copyright (C) 2025
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import type { NavidromeClient } from '../../client/navidrome-client.js';
+import { logger } from '../../utils/logger.js';
+
+/** Holds digits, symbols and scripts outside A to Z. */
+const OTHER_LETTER = '#';
+const INDEX_TTL_MS = 5 * 60_000;
+const INDEX_ARTIST_CAP = 50_000;
+
+interface IndexedArtist {
+  id: string;
+  name: string;
+  albumCount: number;
+}
+
+interface LetterCount {
+  letter: string;
+  count: number;
+}
+
+/** The first letter or digit decides, so a name in quotes files under its own letter. */
+export function indexLetter(sortName: string): string {
+  const first = /[\p{L}\p{N}]/u.exec(sortName.normalize('NFD'))?.[0]?.toUpperCase() ?? '';
+  return /^[A-Z]$/.test(first) ? first : OTHER_LETTER;
+}
+
+/**
+ * Navidrome cannot filter artists by first letter, so the full list is read once and shared by every
+ * guest until it expires. Concurrent readers share one request.
+ */
+export class ArtistIndex {
+  private loaded: { letters: Promise<Map<string, IndexedArtist[]>>; expiresAt: number } | null = null;
+
+  constructor(
+    private readonly client: NavidromeClient,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** A to Z, then `#`. A letter with no artists is left out. */
+  async letters(): Promise<LetterCount[]> {
+    return [...(await this.read())]
+      .map(([letter, artists]) => ({ letter, count: artists.length }))
+      .sort((a, b) => Number(a.letter === OTHER_LETTER) - Number(b.letter === OTHER_LETTER) || a.letter.localeCompare(b.letter));
+  }
+
+  async artists(letter: string): Promise<IndexedArtist[]> {
+    return (await this.read()).get(letter) ?? [];
+  }
+
+  private read(): Promise<Map<string, IndexedArtist[]>> {
+    if (this.loaded !== null && this.loaded.expiresAt > this.now()) return this.loaded.letters;
+    const entry = { letters: this.fetchLetters(), expiresAt: this.now() + INDEX_TTL_MS };
+    this.loaded = entry;
+    // A failed read is dropped, so the next guest tries again.
+    entry.letters.catch(() => {
+      if (this.loaded === entry) this.loaded = null;
+    });
+    return entry.letters;
+  }
+
+  // role=maincredit keeps track and album artists and drops composers and other credited people.
+  private async fetchLetters(): Promise<Map<string, IndexedArtist[]>> {
+    const { data, total } = await this.client.requestWithLibraryFilterAndMeta<unknown>(
+      `/artist?role=maincredit&_sort=name&_order=ASC&_start=0&_end=${String(INDEX_ARTIST_CAP)}`,
+    );
+    if (total !== null && total > INDEX_ARTIST_CAP) {
+      logger.warn(`webui: guests can browse only the first ${String(INDEX_ARTIST_CAP)} of ${String(total)} artists`);
+    }
+
+    const letters = new Map<string, IndexedArtist[]>();
+    for (const row of Array.isArray(data) ? (data as unknown[]) : []) {
+      if (typeof row !== 'object' || row === null) continue;
+      const { id, name, orderArtistName, albumCount } = row as Record<string, unknown>;
+      if (typeof id !== 'string' || typeof name !== 'string') continue;
+      // Navidrome's sort name drops a leading article, so The Beatles files under B.
+      const sortName = typeof orderArtistName === 'string' && orderArtistName !== '' ? orderArtistName : name;
+      const letter = indexLetter(sortName);
+      const artist = { id, name, albumCount: typeof albumCount === 'number' ? albumCount : 0 };
+      const group = letters.get(letter);
+      if (group === undefined) letters.set(letter, [artist]);
+      else group.push(artist);
+    }
+    return letters;
+  }
+}

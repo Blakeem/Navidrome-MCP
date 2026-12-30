@@ -420,6 +420,9 @@ export const GuestSearchQuerySchema = z.string({ error: GUEST_SEARCH_QUERY_ERROR
   .min(1, { error: GUEST_SEARCH_QUERY_ERROR })
   .max(GUEST_SEARCH_QUERY_MAX_LENGTH, { error: GUEST_SEARCH_QUERY_ERROR });
 
+// `#` holds every artist whose name starts outside A to Z.
+export const GuestBrowseLetterSchema = z.string().regex(/^[A-Z#]$/);
+
 export const GuestQueueAddSchema = z.strictObject({
   songId: SongIdSchema.shape.songId,
 });

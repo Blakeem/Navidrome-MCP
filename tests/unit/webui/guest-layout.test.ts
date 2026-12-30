@@ -98,6 +98,22 @@ describe('guest header search button', () => {
   });
 });
 
+describe('guest browse tab', () => {
+  it('starts on Search, with the Browse pane hidden', () => {
+    expect(HTML).toMatch(/id="guest-tab-search"[^>]*aria-selected="true"/);
+    expect(HTML).toMatch(/id="guest-tab-browse"[^>]*aria-selected="false"/);
+    expect(HTML).toMatch(/id="guest-browse-pane"[^>]*hidden>/);
+  });
+
+  it('empties on every join card, so no rows reach a later session', () => {
+    expect(read('guest-add.js')).toMatch(/export function showGuestAdd[\s\S]*?if \(visible\) return;[\s\S]*?resetGuestBrowse\(\);/);
+  });
+
+  it('paints the Add buttons of the search results and the browsed album alike', () => {
+    expect(read('guest-add.js')).toContain("section.querySelectorAll('button.guest-add-btn')");
+  });
+});
+
 describe('guest page visualizer', () => {
   it('closes the levels stream on every join card, since no snapshot arrives to close it', () => {
     expect(read('guest.js')).toMatch(/function showJoinCard[\s\S]*?stopVisualizer\(\);/);

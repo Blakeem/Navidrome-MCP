@@ -37,6 +37,7 @@ import { ADMIN_PAGE_PATH, GUEST_PAGE_PATH } from './page-paths.js';
 import { handleAuthSession, handleJoin, handleLogin, handleLogout } from './routes/auth.js';
 import { handleCover } from './routes/cover.js';
 import { handleEvents, handleGuestEvents } from './routes/events.js';
+import { handleGuestAlbumSongs, handleGuestArtistAlbums, handleGuestArtists } from './routes/guest-browse.js';
 import { handleGuestAdd, handleGuestNickname, handleGuestRemove, handleGuestSearch } from './routes/guest-queue.js';
 import { handleHealth } from './routes/health.js';
 import {
@@ -454,6 +455,9 @@ const ROUTES: readonly Route[] = [
 
   { method: 'GET',  path: '/api/guest/events',          access: 'jukebox.view',    handle: serveGuestEvents },
   { method: 'GET',  path: '/api/guest/search',          access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestSearch(res, deps.client, deps.guests, deps.auth, session, url.searchParams.get('q'))) },
+  { method: 'GET',  path: '/api/guest/artists',         access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestArtists(res, { ...deps, session }, url.searchParams.get('letter'))) },
+  { method: 'GET',  path: '/api/guest/artist-albums',   access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestArtistAlbums(res, { ...deps, session }, url.searchParams.get('id'))) },
+  { method: 'GET',  path: '/api/guest/album-songs',     access: 'jukebox.queue',   handle: guestRoute(({ res, deps, url }, session) => handleGuestAlbumSongs(res, { ...deps, session }, url.searchParams.get('id'))) },
   { method: 'POST', path: '/api/guest/queue',           access: 'jukebox.queue',   handle: guestRoute(({ req, res, deps }, session) => handleGuestAdd(req, res, deps.client, deps.guests, deps.auth, session)) },
   { method: 'POST', path: '/api/guest/queue/remove',    access: 'jukebox.queue',   handle: guestRoute(({ req, res, deps }, session) => handleGuestRemove(req, res, deps.guests, deps.auth, session)) },
   { method: 'POST', path: '/api/guest/nickname',        access: 'jukebox.queue',   handle: guestRoute(({ req, res, deps }, session) => handleGuestNickname(req, res, deps.auth, deps.guests, session)) },
